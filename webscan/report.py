@@ -97,7 +97,10 @@ def render_html(result: ScanResult) -> str:
             f"<td>{html.escape(f.owasp)}</td>"
             f"<td>{html.escape(f.cwe)}</td>"
             f"<td>{html.escape(f.param)}</td>"
+            f"<td>{html.escape(f.description)}</td>"
             f"<td><code>{html.escape(f.evidence)}</code></td>"
+            f"<td>{html.escape(f.remediation)}</td>"
+            f'<td><a href="{html.escape(f.url, quote=True)}">{html.escape(f.url)}</a></td>'
             "</tr>"
         )
     counts = result.counts()
@@ -118,7 +121,7 @@ def render_html(result: ScanResult) -> str:
         f"Injection points: {result.injection_points} · Requests: {result.requests_made}<br>"
         f"Findings: {summary or '0'}</p>"
         "<table><thead><tr><th>Severity</th><th>Check</th><th>Title</th>"
-        "<th>OWASP</th><th>CWE</th><th>Param</th><th>Evidence</th></tr></thead><tbody>"
+        "<th>OWASP</th><th>CWE</th><th>Param</th><th>Description</th><th>Evidence</th><th>Remediation</th><th>URL</th></tr></thead><tbody>"
         + "".join(rows)
         + "</tbody></table></body></html>"
     )

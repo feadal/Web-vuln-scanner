@@ -110,7 +110,7 @@ TRAVERSAL_PAYLOADS = [
     "C:\\Windows\\win.ini",
 ]
 
-PASSWD_RE = re.compile(r"root:.*?:0:0:")
+PASSWD_RE = re.compile(r"(?:^|\n)root:[^\n]*:0:0:")
 WININI_RE = re.compile(r"\[(?:fonts|extensions|mci extensions)\]|for 16-bit app support", re.IGNORECASE)
 
 
@@ -156,9 +156,7 @@ def xss_reflected_raw(body: str, token: str) -> bool:
     if not body:
         return False
     marker = f"wvs{token}"
-    if marker not in body:
-        return False
-    return f"{marker}\"'><svg/onload=1>" in body or "<svg/onload=1>" in body
+    return f'{marker}\"><svg/onload=1>' in body
 
 
 def _odd(seg: str, ch: str) -> bool:
@@ -300,7 +298,7 @@ def match_ssrf_metadata(body: str) -> str:
 
 
 def match_ssrf_canary(body: str) -> bool:
-    return bool(body) and any(sig in body for sig in SSRF_CANARY_SIGNATURES)
+    return all(sig in body for sig in SSRF_CANARY_SIGNATURES)
 
 
 def crlf_payloads(token: str):

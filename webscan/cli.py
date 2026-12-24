@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import logging
 import sys
 from typing import Optional, Sequence
@@ -106,6 +107,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--delay", type=float, default=0.0, help="Delay between requests in seconds (politeness)"
     )
     parser.add_argument(
+        "--max-response-bytes", type=int, default=1_000_000,
+        help="Maximum bytes read from each response (default 1000000)",
+    )
+    parser.add_argument(
         "--insecure", "-k", action="store_true", help="Do not verify the TLS certificate"
     )
     parser.add_argument(
@@ -180,11 +185,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.format == "text":
         print(_BANNER, file=sys.stderr)
 
+    for name in ("max_pages", "threads", "max_requests", "max_response_bytes", "oob_port"):
+        value = getattr(args, name)
+        if value < 0 or (name != "oob_port" and value == 0):
+            parser.error(f"--{name.replace('_', '-')} must be positive")
+    if not all(math.isfinite(v) for v in (args.timeout, args.delay, args.oob_wait)) or args.timeout <= 0 or args.delay < 0 or args.oob_wait < 0:
+        parser.error("time values must be positive (delay/wait may be zero)")
+
     client = HttpClient(
         timeout=args.timeout,
         verify_tls=not args.insecure,
         delay=args.delay,
         max_requests=args.max_requests,
+        max_response_bytes=args.max_response_bytes,
         headers=_parse_headers(args.header),
         cookies=_parse_cookies(args.cookie),
     )

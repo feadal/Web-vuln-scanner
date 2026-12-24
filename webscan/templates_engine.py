@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from webscan.http_client import BudgetExceeded
 from webscan.models import Finding, Severity
 
 _BUILTIN_DIR = Path(__file__).resolve().parent / "templates"
@@ -71,7 +72,9 @@ def load_templates(path) -> list[Template]:
 def _part(response, part: str) -> str:
     if part == "header" or part == "all_headers":
         return "\n".join(f"{k}: {v}" for k, v in response.headers.items())
-    return response.text or ""
+    if part == "body":
+        return response.text or ""
+    return ""
 
 
 def match_one(matcher: dict, response) -> bool:
@@ -110,10 +113,18 @@ def run_template(template: Template, base_url: str, client) -> list[Finding]:
         method = str(req.get("method", "GET")).upper()
         condition = req.get("matchers-condition", "or")
         matchers = req.get("matchers", [])
-        for raw_path in req.get("path", []):
+        paths = req.get("path", [])
+        if isinstance(paths, str):
+            paths = [paths]
+        options = {k: req[k] for k in ("headers", "body", "data", "json") if k in req}
+        for raw_path in paths:
             url = raw_path.replace("{{BaseURL}}", base)
+            if not url.startswith(("http://", "https://")):
+                url = base + "/" + url.lstrip("/")
             try:
-                resp = client.request(method, url, allow_redirects=False)
+                resp = client.request(method, url, allow_redirects=False, **options)
+            except BudgetExceeded:
+                raise
             except Exception:
                 continue
             if evaluate_matchers(matchers, condition, resp):

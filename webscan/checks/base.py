@@ -9,7 +9,9 @@
 
 from __future__ import annotations
 
+import re
 from typing import Optional
+from urllib.parse import urlencode
 
 import requests
 
@@ -70,8 +72,9 @@ class ActiveCheck(_FindingFactory):
                 return client.request(
                     "POST", point.url, data=values, allow_redirects=allow_redirects
                 )
+            query = re.sub(r"%25([0-9A-Fa-f]{2})", r"%\1", urlencode(values))
             return client.request(
-                "GET", point.url, params=values, allow_redirects=allow_redirects
+                "GET", point.url + "?" + query, allow_redirects=allow_redirects
             )
         except requests.RequestException:
             return None

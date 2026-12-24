@@ -30,11 +30,13 @@ class HttpClient:
         max_requests: int = 1000,
         headers: Optional[dict] = None,
         cookies: Optional[dict] = None,
+        max_response_bytes: int = 1_000_000,
     ) -> None:
         self.timeout = timeout
         self.verify_tls = verify_tls
         self.delay = delay
         self.max_requests = max_requests
+        self.max_response_bytes = max(1, max_response_bytes)
         self.requests_made = 0
         self._last_request_at = 0.0
         self._lock = threading.Lock()
@@ -61,8 +63,18 @@ class HttpClient:
         self._reserve()
         kwargs.setdefault("timeout", self.timeout)
         kwargs.setdefault("verify", self.verify_tls)
-        kwargs.setdefault("allow_redirects", True)
-        return self.session.request(method, url, **kwargs)
+        # Never forward credentials or active probes to a redirect target.
+        kwargs.setdefault("allow_redirects", False)
+        kwargs.setdefault("stream", False)
+        response = self.session.request(method, url, **kwargs)
+        response.raw.decode_content = True
+        if kwargs["stream"]:
+            response._content = response.raw.read(self.max_response_bytes)
+            response.raw.close()
+        else:
+            response._content = response.content[: self.max_response_bytes]
+        response._content_consumed = True
+        return response
 
     def get(self, url: str, **kwargs) -> requests.Response:
         return self.request("GET", url, **kwargs)

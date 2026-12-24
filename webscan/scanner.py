@@ -9,7 +9,7 @@ from typing import Optional, Sequence
 
 import requests
 
-from webscan import browser_crawler, crawler, owasp
+from webscan import baseline, browser_crawler, crawler, owasp
 from webscan.checks import ActiveCheck, PassiveCheck, all_active, all_passive
 from webscan.collaborator import OOB_TEMPLATES, correlate
 from webscan.http_client import BudgetExceeded, HttpClient
@@ -188,9 +188,11 @@ class Scanner:
     def _scan_point(self, point):
         findings = []
         errors = []
+        baseline_snapshot = baseline.fetch(self.client, point)
         for check in self.active_checks:
             try:
-                findings.extend(check.test(point, self.client))
+                current = check.test(point, self.client)
+                findings.extend(baseline.filter_findings(current, baseline_snapshot))
             except BudgetExceeded:
                 break
             except Exception as exc:

@@ -9,6 +9,7 @@ from urllib.parse import parse_qsl, urljoin, urlparse, urlunparse
 from webscan.http_client import HttpClient
 from webscan.models import InjectionPoint
 from webscan.payloads import GUESSABLE_PARAMS
+from webscan.scope import same_origin
 
 _SKIP_INPUT_TYPES = {"submit", "button", "image", "file", "reset"}
 
@@ -52,12 +53,6 @@ def _strip_query(url: str) -> str:
     return urlunparse(parts._replace(query="", fragment=""))
 
 
-def _same_host(url: str, host: str) -> bool:
-    try:
-        return urlparse(url).hostname == host
-    except ValueError:
-        return False
-
 
 def _points_from_query(url: str) -> list[InjectionPoint]:
     qs = parse_qsl(urlparse(url).query, keep_blank_values=True)
@@ -75,11 +70,17 @@ def _points_from_form(form: _Form, page_url: str) -> list[InjectionPoint]:
     if not form.fields:
         return []
     action_url = urljoin(page_url, form.action) if form.action else page_url
+    if not same_origin(action_url, page_url):
+        return []
     method = "POST" if form.method == "post" else "GET"
     if method == "GET":
+        query = parse_qsl(urlparse(action_url).query, keep_blank_values=True)
+        params = {**dict(query), **form.fields}
         action_url = _strip_query(action_url)
+    else:
+        params = dict(form.fields)
     return [
-        InjectionPoint(method=method, url=action_url, param=name, params=dict(form.fields), source="form")
+        InjectionPoint(method=method, url=action_url, param=name, params=params, source="form")
         for name in form.fields
     ]
 
@@ -99,7 +100,6 @@ def discover(
     *,
     max_pages: int = 10,
 ) -> list[InjectionPoint]:
-    host = urlparse(base_url).hostname
     queue: list[str] = [base_url]
     htmls: dict[str, str] = {base_url: base_html}
     visited: set[str] = set()
@@ -144,9 +144,9 @@ def discover(
             target = urlunparse(urlparse(target)._replace(fragment=""))
             if not target.startswith(("http://", "https://")):
                 continue
-            if not _same_host(target, host):
+            if not same_origin(target, base_url) or target in visited or target in queue:
                 continue
-            if target not in visited:
+            if len(visited) + len(queue) < max_pages:
                 queue.append(target)
 
     return points

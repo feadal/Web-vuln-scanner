@@ -12,6 +12,7 @@ import importlib.util
 from urllib.parse import parse_qsl, urlparse, urlunparse
 
 from webscan.models import InjectionPoint
+from webscan.scope import same_origin
 
 _CAPTURE_TYPES = {"xhr", "fetch", "document"}
 _FORM_ENCODED = "application/x-www-form-urlencoded"
@@ -30,7 +31,7 @@ def _strip_query(url: str) -> str:
     return urlunparse(parts._replace(query="", fragment=""))
 
 
-def records_to_points(records, forms, host) -> list[InjectionPoint]:
+def records_to_points(records, forms, host, base_url="") -> list[InjectionPoint]:
     points: list[InjectionPoint] = []
     seen: set[tuple] = set()
 
@@ -44,13 +45,16 @@ def records_to_points(records, forms, host) -> list[InjectionPoint]:
         if rec.get("resource_type") not in _CAPTURE_TYPES:
             continue
         url = rec.get("url", "")
-        if not url.startswith(("http://", "https://")) or urlparse(url).hostname != host:
+        if not url.startswith(("http://", "https://")) or not same_origin(url, base_url or f"https://{host}"):
             continue
         query = dict(parse_qsl(urlparse(url).query, keep_blank_values=True))
         if query:
-            base = _strip_query(url)
+            method = rec.get("method", "GET").upper()
+            if method not in ("GET", "POST"):
+                method = "GET"
+            base = url if method == "POST" else _strip_query(url)
             for name in query:
-                add(InjectionPoint(method="GET", url=base, param=name, params=dict(query), source="xhr"))
+                add(InjectionPoint(method=method, url=base, param=name, params=dict(query), source="xhr"))
         if rec.get("method", "GET").upper() == "POST" and _FORM_ENCODED in rec.get("content_type", ""):
             body = dict(parse_qsl(rec.get("post_data", ""), keep_blank_values=True))
             for name in body:
@@ -58,13 +62,15 @@ def records_to_points(records, forms, host) -> list[InjectionPoint]:
 
     for form in forms:
         action = form.get("action") or ""
-        if not action.startswith(("http://", "https://")) or urlparse(action).hostname != host:
+        if not action.startswith(("http://", "https://")) or not same_origin(action, base_url or f"https://{host}"):
             continue
         method = "POST" if str(form.get("method", "get")).lower() == "post" else "GET"
         fields = {name: "test" for name in form.get("fields", []) if name}
+        query = parse_qsl(urlparse(action).query, keep_blank_values=True)
         target_url = action if method == "POST" else _strip_query(action)
+        params = {**dict(query), **fields} if method == "GET" else dict(fields)
         for name in fields:
-            add(InjectionPoint(method=method, url=target_url, param=name, params=dict(fields), source="form"))
+            add(InjectionPoint(method=method, url=target_url, param=name, params=params, source="form"))
 
     return points
 
@@ -116,4 +122,4 @@ def discover(target, *, scope_host=None, timeout=15, settle_ms=2500):
             forms = []
         browser.close()
 
-    return records_to_points(records, forms, host)
+    return records_to_points(records, forms, host, target)

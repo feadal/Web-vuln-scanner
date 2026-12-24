@@ -24,9 +24,7 @@ class MassAssignmentCheck(ActiveCheck):
             return []
         canary = f"wvsadmin{secrets.token_hex(3)}"
         extra = {"role": canary, "is_admin": "true", "isAdmin": "true", "admin": "true"}
-        added = {k: v for k, v in extra.items() if k not in point.params}
-        if "role" not in added:
-            return []
+        added = extra
         values = dict(point.params)
         values.update(added)
         try:

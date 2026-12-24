@@ -35,7 +35,8 @@ class ReflectedXssCheck(ActiveCheck):
             return []
         body = resp.text or ""
 
-        if breakout and breakout in body:
+        # The complete payload must survive; static markup elsewhere is irrelevant.
+        if breakout and payload in body:
             return [self._finding(point, context, confidence="firm")]
         if xss_reflected_raw(body, token):
             return [self._finding(point, context or "html", confidence="firm")]

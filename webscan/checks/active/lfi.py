@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import re
+
 from webscan.checks.base import ActiveCheck
 from webscan.http_client import HttpClient
 from webscan.models import Finding, InjectionPoint, Severity
@@ -17,7 +21,14 @@ class LfiCheck(ActiveCheck):
             resp = self.send(client, point, payload)
             if resp is None:
                 continue
-            if LFI_PHP_MARKER in (resp.text or ""):
+            body = resp.text or ""
+            decoded = b""
+            for candidate in re.findall(r"[A-Za-z0-9+/=]{16,}", body):
+                try:
+                    decoded += base64.b64decode(candidate, validate=True)
+                except (ValueError, binascii.Error):
+                    pass
+            if LFI_PHP_MARKER in body and (b"<?php" in decoded or b"<?=" in decoded):
                 return [
                     self.finding(
                         title="Local file inclusion (PHP source disclosure)",
