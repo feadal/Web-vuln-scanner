@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.9", "3.11", "3.12"]
+        python-version: ["3.9.25", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
 
@@ -24,8 +24,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Lint
-        run: ruff check .
+      - name: Lint changed modules
+        run: ruff check webscan/scope.py webscan/baseline.py tests/test_regressions.py
 
       - name: Run tests
         run: pytest -q

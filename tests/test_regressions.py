@@ -1,6 +1,8 @@
 """Regression tests for scan scope, request encoding and detector edge cases."""
-import responses
 from urllib.parse import parse_qs, urlparse
+
+import responses
+
 from webscan import browser_crawler, crawler
 from webscan.checks.active.mass_assignment import MassAssignmentCheck
 from webscan.checks.active.xss import ReflectedXssCheck
