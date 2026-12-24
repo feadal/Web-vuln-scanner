@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Checks](https://img.shields.io/badge/checks-30-2ea043.svg)](#features)
-[![Tests](https://img.shields.io/badge/tests-88-2ea043.svg)](tests)
+[![Tests](https://img.shields.io/badge/tests-106-2ea043.svg)](tests)
 
 **webscan** is a fast, hackable **active** web vulnerability scanner in Python for
 **authorized** penetration testing, bug bounty and assessing your own apps.
@@ -46,7 +46,10 @@ this tool; the authors are not. See [SECURITY.md](SECURITY.md).
 - 🔐 **Authenticated scanning** (`--cookie` / `--header`) + hidden-parameter discovery
 - 🎯 Context-aware XSS, multi-technique SQLi (error / boolean / time-based)
 - 📟 **Live progress** — phases, request counter and findings stream as they're found (`--quiet` to hush)
-- 🧪 **88 offline tests**, CI on Python 3.9–3.12
+- 🧪 **106 offline tests**
+- 🛡️ **Shared origin scope + baseline filtering** to prevent cross-origin probes and static-signature noise
+- 📏 **Bounded responses** with `--max-response-bytes` (default 1,000,000 bytes)
+- 🧪 CI on Python 3.9–3.12
 
 ---
 
@@ -92,8 +95,8 @@ this tool; the authors are not. See [SECURITY.md](SECURITY.md).
 | `web-cache-deception` | Dynamic page served as cacheable static (cache deception) |
 | `web-cache-poisoning` | Reflected unkeyed header in a cacheable response |
 
-**Safety rails:** same-host crawl scope, a hard request budget (`--max-requests`),
-optional throttling (`--delay`), and a bounded crawl depth (`--max-pages`).
+**Safety rails:** same-origin crawling and forms, no cross-origin redirects, a hard request budget (`--max-requests`),
+optional throttling (`--delay`), bounded crawl depth, and a per-response byte limit.
 
 ## Installation
 
@@ -134,8 +137,9 @@ webscan https://example.com --threads 20 --format sarif -o webscan.sarif
 # Merge in nuclei's template coverage (requires nuclei on PATH)
 webscan https://example.com --nuclei
 
-# Tune scope / politeness
-webscan https://example.com --max-pages 20 --max-requests 500 --delay 0.2
+# Tune scope, response size and politeness
+webscan https://example.com --max-pages 20 --max-requests 500 --delay 0.2 \
+  --max-response-bytes 250000
 
 # JSON report for CI
 webscan https://example.com --format json --output report.json
@@ -158,7 +162,7 @@ webscan http://127.0.0.1:8000            # in another terminal
 ```
 
 ```
-webscan 0.2.0 — target: http://127.0.0.1:8000
+webscan 0.3.0 — target: http://127.0.0.1:8000
 crawled injection points: 5 · requests sent: 96
 
 [HIGH]    cmd-injection     OS command injection
@@ -181,7 +185,7 @@ Total: 14 findings (6 high, 5 medium, 3 low)
 target ──▶ fetch landing page ──▶ passive checks (headers, cookies, TLS, …)
                 │
                 ▼
-          crawler (same-host, bounded) ──▶ injection points (query params + form fields)
+          crawler (same-origin, bounded) ──▶ injection points (query params + form fields)
                 │
                 ▼
    for each point × active check ──▶ benign probe ──▶ analyse response ──▶ findings
@@ -190,6 +194,8 @@ target ──▶ fetch landing page ──▶ passive checks (headers, cookies, 
 ## Engine
 
 - **Concurrent active scanning** — a thread pool fuzzes injection points in parallel (`--threads`), with a global request budget and optional rate limiting.
+- **Shared same-origin scope** — static and browser crawlers apply identical scheme/host/port restrictions.
+- **Baseline filtering** — signatures already present in the unmodified response are suppressed before active probes are reported.
 - **OWASP Top 10 + CWE + MITRE ATT&CK mapping** — every finding is tagged (e.g. `CWE-89` / `A03:2021 Injection` / `T1190`) for triage and reporting.
 - **Depth from real tradecraft** — DB fingerprinting on SQLi, template-engine fingerprinting on SSTI, IP-encoding SSRF bypasses, and `--tamper` WAF-evasion (url/double-url/comment/case), distilled from a 750-skill cybersecurity corpus.
 - **Output for humans and machines** — `text`, `json`, `html`, and **SARIF** (`--format sarif`) for GitHub code scanning / CI.
@@ -252,7 +258,7 @@ Toward professional-grade coverage (contributions welcome):
 - [x] Out-of-band (OAST) collaborator for blind SSRF / RCE
 - [ ] DNS-based OAST + blind XXE/SQLi templates; multi-page browser crawl + DOM-XSS
 - [ ] Async (httpx/asyncio) request engine with token-bucket rate limiting
-- [ ] YAML detection-template engine (nuclei-style matchers/extractors)
+- [x] YAML detection-template engine (nuclei-style matchers/extractors)
 - [x] Context-aware XSS (reflection-context classification: HTML/attribute/JS/comment)
 - [x] YAML detection-template engine (nuclei-style matchers)
 - [x] More checks: secrets, web cache deception, web cache poisoning, HPP, mass assignment, IDOR hint
